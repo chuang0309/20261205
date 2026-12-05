@@ -1,0 +1,739 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>通訊行預約系統</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* Layout: 左欄是客人看到的預約表單,右欄是後台六個處理節點,下方是預約資料表 */
+:root{
+  --bg:#F1F3F8; --surface:#FFFFFF; --fg:#131A2A; --muted:#566077;
+  --line:#D5DBE7; --line-soft:#E6EAF2; --code-bg:#EAEEF6;
+  --accent:#1F4FD8; --accent-fg:#FFFFFF; --accent-soft:#E1E9FC;
+  --ok:#16794C; --ok-bg:#DDF3E8;
+  --warn:#8A5A00; --warn-bg:#FCEFD0;
+  --err:#B42318; --err-bg:#FDE4E1;
+  --font-display:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --font-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0D1220; --surface:#151C2E; --fg:#E7EBF5; --muted:#98A3BC;
+    --line:#2A3452; --line-soft:#1F2840; --code-bg:#0F1628;
+    --accent:#7A97FF; --accent-fg:#0D1220; --accent-soft:#1F2B52;
+    --ok:#5FD39A; --ok-bg:#12392A;
+    --warn:#F0B84F; --warn-bg:#40300D;
+    --err:#FF8A7E; --err-bg:#451B17;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0D1220; --surface:#151C2E; --fg:#E7EBF5; --muted:#98A3BC;
+  --line:#2A3452; --line-soft:#1F2840; --code-bg:#0F1628;
+  --accent:#7A97FF; --accent-fg:#0D1220; --accent-soft:#1F2B52;
+  --ok:#5FD39A; --ok-bg:#12392A;
+  --warn:#F0B84F; --warn-bg:#40300D;
+  --err:#FF8A7E; --err-bg:#451B17;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg); color:var(--fg);
+  font-family:var(--font-body); font-size:15px; line-height:1.6;
+  padding-block:24px 48px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+.wrap{max-width:1160px;margin:0 auto}
+header h1{font-family:var(--font-display);font-size:26px;line-height:1.25;margin:0 0 6px;font-weight:700;text-wrap:balance}
+header p{margin:0;color:var(--muted);max-width:64ch}
+.grid{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:32px;margin-top:24px;align-items:start}
+@media (max-width:880px){.grid{grid-template-columns:minmax(0,1fr);gap:28px}}
+h2{font-family:var(--font-display);font-size:17px;margin:0 0 14px;font-weight:700}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:20px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;min-width:0}
+label{font-size:13px;font-weight:600;color:var(--muted)}
+.ctl{
+  width:100%;height:42px;padding:0 12px;font:inherit;font-size:16px;color:var(--fg);
+  background:var(--surface);border:1px solid var(--line);border-radius:8px;
+}
+.ctl:disabled{opacity:.6}
+.ctl:focus-visible,.primary:focus-visible,.ghost:focus-visible,.sim input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ctl[aria-invalid="true"]{border-color:var(--err)}
+.err{margin:0;color:var(--err);font-size:13px}
+.svc{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:2px 0 0;padding:10px 12px;background:var(--code-bg);border-radius:8px;font-size:13px}
+.svc dt{color:var(--muted)}
+.svc dd{margin:0}
+.sim{display:flex;gap:8px;align-items:flex-start;font-size:13px;font-weight:400;color:var(--fg);padding-top:14px;margin:4px 0 14px;border-top:1px dashed var(--line)}
+.sim input{margin-top:4px;flex:none}
+.primary{width:100%;height:46px;border:0;border-radius:8px;background:var(--accent);color:var(--accent-fg);font:inherit;font-weight:700;font-size:16px;cursor:pointer}
+.primary:disabled{opacity:.55;cursor:default}
+.hint{margin:10px 0 0;font-size:12px;color:var(--muted)}
+
+.flowhead{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.flowhead h2{margin:0}
+.flowctl{display:flex;gap:8px;align-items:center}
+.flowctl label{font-size:13px}
+.flowctl select{height:34px;font-size:14px;width:auto;padding:0 8px}
+.ghost{height:34px;padding:0 12px;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:8px;font:inherit;font-size:14px;cursor:pointer}
+.status{margin:0 0 18px;padding:8px 12px;border-radius:8px;background:var(--code-bg);font-size:14px;color:var(--muted)}
+.status[data-kind="ok"]{background:var(--ok-bg);color:var(--ok)}
+.status[data-kind="err"]{background:var(--err-bg);color:var(--err)}
+
+.nodes{list-style:none;margin:0;padding:0}
+.node{display:grid;grid-template-columns:32px minmax(0,1fr);gap:14px}
+.rail{display:flex;flex-direction:column;align-items:center}
+.num{width:32px;height:32px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:700;font-size:14px;color:var(--muted);background:var(--surface);flex:none;font-variant-numeric:tabular-nums}
+.line{flex:1;width:2px;background:var(--line);margin:4px 0;position:relative;min-height:20px}
+.node:last-child .line{visibility:hidden}
+.line::after{content:"";position:absolute;left:50%;top:0;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:var(--accent);opacity:0}
+.line.flowing::after{animation:drop var(--dur,500ms) ease-in forwards}
+@keyframes drop{0%{top:0;opacity:1}85%{opacity:1}100%{top:calc(100% - 8px);opacity:0}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 var(--accent)}100%{box-shadow:0 0 0 10px transparent}}
+.body{padding-bottom:22px;min-width:0}
+.head{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.head h3{margin:0;font-family:var(--font-display);font-size:16px}
+.lane{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 8px}
+.pill{margin-left:auto;font-size:12px;font-weight:700;padding:1px 9px;border-radius:999px;background:var(--code-bg);color:var(--muted)}
+.desc{margin:4px 0 0;color:var(--muted);font-size:14px}
+.msg{margin:10px 0 0;padding:10px 12px;border-radius:8px;font-size:14px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.msg[data-kind="err"]{background:var(--err-bg);color:var(--err)}
+.msg[data-kind="wait"]{background:var(--warn-bg);color:var(--warn)}
+.msg .ghost{height:32px;color:var(--fg)}
+.plabel{margin:10px 0 0;font-size:12px;color:var(--muted)}
+.payload{margin:4px 0 0;padding:10px 12px;background:var(--code-bg);border-radius:8px;font-family:var(--font-mono);font-size:12.5px;line-height:1.6;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow-y:auto}
+
+.node[data-state="active"] .num{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);animation:pulse 1.1s ease-out infinite}
+.node[data-state="active"] .pill{background:var(--accent-soft);color:var(--accent)}
+.node[data-state="done"] .num{background:var(--ok-bg);border-color:var(--ok);color:var(--ok)}
+.node[data-state="done"] .pill{background:var(--ok-bg);color:var(--ok)}
+.node[data-state="done"] .line{background:var(--ok)}
+.node[data-state="error"] .num{background:var(--err-bg);border-color:var(--err);color:var(--err)}
+.node[data-state="error"] .pill{background:var(--err-bg);color:var(--err)}
+.node[data-state="waiting"] .num{background:var(--warn-bg);border-color:var(--warn);color:var(--warn)}
+.node[data-state="waiting"] .pill{background:var(--warn-bg);color:var(--warn)}
+
+.records{margin-top:36px}
+.records .note{margin:-6px 0 12px;color:var(--muted);font-size:14px}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:14px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line-soft);white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+th{font-size:12px;color:var(--muted);font-weight:600;background:var(--surface)}
+td.mono{font-family:var(--font-mono);font-size:13px;font-variant-numeric:tabular-nums}
+td.tn{font-variant-numeric:tabular-nums}
+tr.fresh td{background:var(--accent-soft)}
+.tag{font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px}
+.tag[data-s="已確認"]{background:var(--accent-soft);color:var(--accent)}
+.tag[data-s="已報到"]{background:var(--ok-bg);color:var(--ok)}
+tr.fresh .tag[data-s="已確認"]{background:var(--surface)}
+
+@media (prefers-reduced-motion:reduce){
+  .node[data-state="active"] .num{animation:none}
+  .line.flowing::after{animation:none;opacity:0}
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>通訊行預約系統</h1>
+    <p>示範門市,每日 10:00–21:00 營業。左邊是客人看到的預約表單,右邊是後台處理流程。送出後,資料會依序經過六個節點,每一步收到或產生的內容都會顯示出來。</p>
+  </header>
+
+  <div class="grid">
+    <form id="bookingForm" class="panel" novalidate>
+      <h2>客人預約</h2>
+
+      <div class="field">
+        <label for="f-name">姓名</label>
+        <input class="ctl" id="f-name" type="text" autocomplete="name" value="陳怡君">
+        <p class="err" id="e-name" hidden></p>
+      </div>
+
+      <div class="field">
+        <label for="f-phone">手機門號</label>
+        <input class="ctl" id="f-phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="09xx-xxx-xxx" value="0912-345-678">
+        <p class="err" id="e-phone" hidden></p>
+      </div>
+
+      <div class="field">
+        <label for="f-service">服務項目</label>
+        <select class="ctl" id="f-service"></select>
+        <p class="err" id="e-service" hidden></p>
+        <dl class="svc" id="svcInfo"></dl>
+      </div>
+
+      <div class="field">
+        <label for="f-date">日期</label>
+        <select class="ctl" id="f-date"></select>
+      </div>
+
+      <div class="field">
+        <label for="f-time">時段</label>
+        <select class="ctl" id="f-time"></select>
+        <p class="err" id="e-time" hidden></p>
+      </div>
+
+      <div class="field">
+        <label for="f-note">備註(選填)</label>
+        <input class="ctl" id="f-note" type="text" placeholder="例:想換 256GB 的機型">
+      </div>
+
+      <label class="sim" for="f-race">
+        <input type="checkbox" id="f-race">
+        <span>模擬情境:送出的瞬間,另一位客人剛好訂走同一時段</span>
+      </label>
+
+      <button type="submit" class="primary" id="submitBtn">送出預約</button>
+      <p class="hint">姓名與門號是範例資料,可以直接修改。</p>
+    </form>
+
+    <section aria-labelledby="flowTitle">
+      <div class="flowhead">
+        <h2 id="flowTitle">後台處理流程</h2>
+        <div class="flowctl">
+          <label for="speed">速度</label>
+          <select class="ctl" id="speed">
+            <option value="slow">慢</option>
+            <option value="normal" selected>標準</option>
+            <option value="fast">快</option>
+          </select>
+          <button type="button" class="ghost" id="resetBtn">重設模擬</button>
+        </div>
+      </div>
+      <p class="status" id="status" role="status" aria-live="polite">尚未送出。按下「送出預約」開始。</p>
+
+      <ol class="nodes">
+        <li class="node" id="n1" data-state="idle">
+          <div class="rail"><span class="num">1</span><span class="line"></span></div>
+          <div class="body">
+            <div class="head"><h3>客人送出表單</h3><span class="lane">前端表單</span><span class="pill">待命</span></div>
+            <p class="desc">把姓名、門號、服務項目與時段打包成一筆預約請求。</p>
+            <div class="msg" hidden></div>
+            <p class="plabel" hidden></p>
+            <pre class="payload" hidden></pre>
+          </div>
+        </li>
+        <li class="node" id="n2" data-state="idle">
+          <div class="rail"><span class="num">2</span><span class="line"></span></div>
+          <div class="body">
+            <div class="head"><h3>欄位驗證</h3><span class="lane">驗證服務</span><span class="pill">待命</span></div>
+            <p class="desc">檢查姓名、門號格式(09 開頭共 10 碼)、服務項目與時段是否齊全。</p>
+            <div class="msg" hidden></div>
+            <p class="plabel" hidden></p>
+            <pre class="payload" hidden></pre>
+          </div>
+        </li>
+        <li class="node" id="n3" data-state="idle">
+          <div class="rail"><span class="num">3</span><span class="line"></span></div>
+          <div class="body">
+            <div class="head"><h3>檢查時段與人力</h3><span class="lane">排程服務</span><span class="pill">待命</span></div>
+            <p class="desc">依服務所需時間與人力(業務櫃台 2 位、維修師 1 位),計算該時段是否還有空位。</p>
+            <div class="msg" hidden></div>
+            <p class="plabel" hidden></p>
+            <pre class="payload" hidden></pre>
+          </div>
+        </li>
+        <li class="node" id="n4" data-state="idle">
+          <div class="rail"><span class="num">4</span><span class="line"></span></div>
+          <div class="body">
+            <div class="head"><h3>寫入預約資料表</h3><span class="lane">資料庫</span><span class="pill">待命</span></div>
+            <p class="desc">產生預約編號,狀態設為「已確認」並存檔。</p>
+            <div class="msg" hidden></div>
+            <p class="plabel" hidden></p>
+            <pre class="payload" hidden></pre>
+          </div>
+        </li>
+        <li class="node" id="n5" data-state="idle">
+          <div class="rail"><span class="num">5</span><span class="line"></span></div>
+          <div class="body">
+            <div class="head"><h3>發送通知</h3><span class="lane">通知服務</span><span class="pill">待命</span></div>
+            <p class="desc">簡訊通知客人應攜帶的證件,同時推送到店內看板。</p>
+            <div class="msg" hidden></div>
+            <p class="plabel" hidden></p>
+            <pre class="payload" hidden></pre>
+          </div>
+        </li>
+        <li class="node" id="n6" data-state="idle">
+          <div class="rail"><span class="num">6</span><span class="line"></span></div>
+          <div class="body">
+            <div class="head"><h3>客人到店報到</h3><span class="lane">櫃台</span><span class="pill">待命</span></div>
+            <p class="desc">客人到店後由店員報到,狀態改為「已報到」。</p>
+            <div class="msg" hidden></div>
+            <p class="plabel" hidden></p>
+            <pre class="payload" hidden></pre>
+          </div>
+        </li>
+      </ol>
+    </section>
+  </div>
+
+  <section class="records" aria-labelledby="recTitle">
+    <h2 id="recTitle">預約資料表</h2>
+    <p class="note">步驟 4 寫入的資料會出現在這裡,淺藍底色是本次送出的預約。其餘為示範資料。</p>
+    <div class="tablewrap">
+      <table>
+        <thead>
+          <tr><th>預約編號</th><th>日期</th><th>時段</th><th>服務項目</th><th>客人</th><th>辦理人力</th><th>狀態</th><th>來源</th></tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var OPEN = 600, CLOSE = 1260, STEP = 30;
+  var ROLES = { sales:{ name:'業務櫃台', cap:2 }, tech:{ name:'維修師', cap:1 } };
+  var SERVICES = [
+    { id:'renew',  name:'手機換約/續約',     min:45, role:'sales', docs:['身分證正本','原門號持有人本人到場'] },
+    { id:'new',    name:'新辦門號',           min:60, role:'sales', docs:['身分證正本','第二證件(健保卡或駕照)'] },
+    { id:'mnp',    name:'攜碼轉換(MNP)',    min:60, role:'sales', docs:['身分證正本','第二證件','原門號 SIM 卡或最近一期帳單'] },
+    { id:'repair', name:'手機螢幕/電池維修', min:90, role:'tech',  docs:['故障手機','原廠充電線(選帶)','先行備份資料(建議)'] },
+    { id:'backup', name:'資料備份與換機轉移', min:60, role:'tech',  docs:['新舊兩支手機','Apple ID 或 Google 帳號密碼'] },
+    { id:'film',   name:'貼膜與配件安裝',     min:30, role:'sales', docs:['手機','要安裝的配件(店內購買免帶)'] },
+    { id:'trade',  name:'舊機回收估價',       min:30, role:'sales', docs:['要回收的手機','先登出 Apple ID 或 Google 帳號'] },
+    { id:'bill',   name:'帳單與資費諮詢',     min:30, role:'sales', docs:['最近一期帳單(選帶)'] }
+  ];
+  var SPEEDS = { slow:1100, normal:600, fast:200 };
+  var STATE_TEXT = { idle:'待命', active:'處理中', done:'完成', error:'失敗', waiting:'等待中' };
+  var WD = ['日','一','二','三','四','五','六'];
+
+  function $(id){ return document.getElementById(id); }
+  function pad(n){ return String(n).padStart(2,'0'); }
+  function mm(m){ return pad(Math.floor(m/60)) + ':' + pad(m%60); }
+  function ymd(d){ return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); }
+  function dateLabel(s){
+    var p = s.split('-').map(Number);
+    var dt = new Date(p[0], p[1]-1, p[2]);
+    return p[1] + '/' + p[2] + '(' + WD[dt.getDay()] + ')';
+  }
+  function stamp(){
+    var n = new Date();
+    return ymd(n) + ' ' + pad(n.getHours()) + ':' + pad(n.getMinutes()) + ':' + pad(n.getSeconds());
+  }
+  function svcById(id){ return SERVICES.find(function(s){ return s.id === id; }); }
+  function fmtPhone(d){ return d.slice(0,4) + '-' + d.slice(4,7) + '-' + d.slice(7); }
+
+  var today = new Date();
+  var dates = [];
+  for (var i = 0; i < 7; i++) dates.push(ymd(new Date(today.getFullYear(), today.getMonth(), today.getDate() + i)));
+
+  var nameI = $('f-name'), phoneI = $('f-phone'), svcSel = $('f-service'), dateSel = $('f-date'),
+      timeSel = $('f-time'), noteI = $('f-note'), raceCb = $('f-race'), speedSel = $('speed'),
+      submitBtn = $('submitBtn'), statusEl = $('status'), tbody = $('tbody'), form = $('bookingForm');
+
+  /* ---------- 預約資料表(記憶體內) ---------- */
+  var bookings = [];
+  function addBooking(o){
+    var svc = svcById(o.service);
+    var b = {
+      date:o.date, start:o.start, dur:svc.min, role:svc.role, service:o.service,
+      name:o.name, phone:o.phone || '', status:o.status || '已確認', source:o.source, fresh:!!o.fresh
+    };
+    b.id = 'R' + o.date.slice(5).replace('-','') + '-' + String(bookings.filter(function(x){ return x.date === o.date; }).length + 1).padStart(3,'0');
+    bookings.push(b);
+    return b;
+  }
+  function seedBookings(){
+    bookings = [];
+    [[1,840,'吳○○','repair'],[1,660,'李○○','new'],[1,660,'張○○','mnp'],[1,900,'周○○','film'],
+     [2,600,'蔡○○','backup'],[2,840,'黃○○','renew'],[2,840,'劉○○','renew'],
+     [0,1140,'許○○','new'],[0,1140,'鄭○○','mnp'],[3,780,'王○○','repair']
+    ].forEach(function(r){
+      addBooking({ date:dates[r[0]], start:r[1], name:r[2], service:r[3], source:'示範' });
+    });
+  }
+  function renderTable(){
+    var rows = bookings.slice().sort(function(a,b){ return a.date.localeCompare(b.date) || a.start - b.start; });
+    tbody.innerHTML = '';
+    rows.forEach(function(b){
+      var tr = document.createElement('tr');
+      if (b.fresh) tr.className = 'fresh';
+      function td(text, cls){
+        var c = document.createElement('td');
+        if (cls) c.className = cls;
+        c.textContent = text;
+        tr.appendChild(c);
+        return c;
+      }
+      td(b.id, 'mono');
+      td(dateLabel(b.date), 'tn');
+      td(mm(b.start) + '–' + mm(b.start + b.dur), 'tn');
+      td(svcById(b.service).name);
+      td(b.name);
+      td(ROLES[b.role].name);
+      var sc = document.createElement('td');
+      var tag = document.createElement('span');
+      tag.className = 'tag'; tag.setAttribute('data-s', b.status); tag.textContent = b.status;
+      sc.appendChild(tag); tr.appendChild(sc);
+      td(b.source);
+      tbody.appendChild(tr);
+    });
+  }
+
+  /* ---------- 時段計算 ---------- */
+  function peakAt(date, role, start, dur){
+    var peak = 0;
+    for (var t = start; t < start + dur; t += 15){
+      var c = bookings.filter(function(b){
+        return b.date === date && b.role === role && b.status !== '已取消' && b.start <= t && t < b.start + b.dur;
+      }).length;
+      if (c > peak) peak = c;
+    }
+    return peak;
+  }
+  function slotState(date, svc, start){
+    var n = new Date(), nowMin = n.getHours()*60 + n.getMinutes();
+    if (date === dates[0] && start < nowMin + 30) return { ok:false, label:'已過' };
+    if (peakAt(date, svc.role, start, svc.min) >= ROLES[svc.role].cap) return { ok:false, label:'已滿' };
+    return { ok:true };
+  }
+  function suggest(date, svc, from){
+    var all = [];
+    for (var s = OPEN; s + svc.min <= CLOSE; s += STEP){ if (slotState(date, svc, s).ok) all.push(s); }
+    var later = all.find(function(s){ return s >= from; });
+    if (later != null) return later;
+    return all.length ? all[0] : null;
+  }
+
+  /* ---------- 表單 ---------- */
+  function getSvc(){ return svcById(svcSel.value); }
+  function buildSelects(){
+    svcSel.innerHTML = '';
+    var ph = document.createElement('option');
+    ph.value = ''; ph.textContent = '請選擇服務項目';
+    svcSel.appendChild(ph);
+    SERVICES.forEach(function(s){
+      var o = document.createElement('option');
+      o.value = s.id; o.textContent = s.name + ' · ' + s.min + ' 分鐘';
+      svcSel.appendChild(o);
+    });
+    dateSel.innerHTML = '';
+    dates.forEach(function(d, idx){
+      var o = document.createElement('option');
+      o.value = d; o.textContent = (idx === 0 ? '今天 ' : '') + dateLabel(d);
+      dateSel.appendChild(o);
+    });
+  }
+  function showSvcInfo(){
+    var svc = getSvc(), dl = $('svcInfo');
+    dl.innerHTML = '';
+    if (!svc){ dl.hidden = true; return; }
+    dl.hidden = false;
+    var r = ROLES[svc.role];
+    [['所需時間','約 ' + svc.min + ' 分鐘'],
+     ['辦理人力', r.name + '(同時最多 ' + r.cap + ' 位)'],
+     ['請攜帶', svc.docs.join('、')]
+    ].forEach(function(p){
+      var dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = p[0]; dd.textContent = p[1];
+      dl.appendChild(dt); dl.appendChild(dd);
+    });
+  }
+  function refreshSlots(){
+    var svc = getSvc(), date = dateSel.value, prev = timeSel.value;
+    timeSel.innerHTML = '';
+    var ph = document.createElement('option');
+    ph.value = '';
+    if (!svc){
+      ph.textContent = '請先選擇服務項目';
+      timeSel.appendChild(ph);
+      timeSel.disabled = true;
+      return;
+    }
+    timeSel.disabled = false;
+    ph.textContent = '請選擇時段';
+    timeSel.appendChild(ph);
+    for (var s = OPEN; s + svc.min <= CLOSE; s += STEP){
+      var info = slotState(date, svc, s);
+      var o = document.createElement('option');
+      o.value = String(s);
+      o.textContent = mm(s) + '–' + mm(s + svc.min) + (info.ok ? '' : ' · ' + info.label);
+      o.disabled = !info.ok;
+      timeSel.appendChild(o);
+    }
+    if (prev && Array.prototype.some.call(timeSel.options, function(o){ return o.value === prev; })) timeSel.value = prev;
+  }
+  function pickFirstSlot(){
+    var first = Array.prototype.find.call(timeSel.options, function(o){ return o.value && !o.disabled; });
+    if (first) timeSel.value = first.value;
+  }
+  var FIELDS = { customer_name:['f-name','e-name'], phone:['f-phone','e-phone'], service_id:['f-service','e-service'], start:['f-time','e-time'] };
+  function clearFieldErrors(){
+    Object.keys(FIELDS).forEach(function(k){
+      $(FIELDS[k][0]).removeAttribute('aria-invalid');
+      var e = $(FIELDS[k][1]); e.hidden = true; e.textContent = '';
+    });
+  }
+  function setFieldError(k, text){
+    $(FIELDS[k][0]).setAttribute('aria-invalid','true');
+    var e = $(FIELDS[k][1]); e.textContent = text; e.hidden = false;
+  }
+
+  /* ---------- 流程節點 ---------- */
+  function nodeEl(n){ return $('n' + n); }
+  function setState(n, s){
+    var el = nodeEl(n);
+    el.setAttribute('data-state', s);
+    el.querySelector('.pill').textContent = STATE_TEXT[s];
+  }
+  function setPayload(n, obj, label){
+    var el = nodeEl(n), pre = el.querySelector('.payload'), lab = el.querySelector('.plabel');
+    pre.textContent = JSON.stringify(obj, null, 2);
+    pre.hidden = false;
+    lab.textContent = label; lab.hidden = false;
+  }
+  function setMsg(n, text, kind, btnText, btnFn){
+    var m = nodeEl(n).querySelector('.msg');
+    m.innerHTML = '';
+    if (!text){ m.hidden = true; return; }
+    m.hidden = false;
+    m.setAttribute('data-kind', kind);
+    var sp = document.createElement('span');
+    sp.textContent = text;
+    m.appendChild(sp);
+    if (btnText){
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'ghost'; b.textContent = btnText;
+      b.addEventListener('click', btnFn);
+      m.appendChild(b);
+    }
+  }
+  function resetNodes(){
+    for (var n = 1; n <= 6; n++){
+      var el = nodeEl(n);
+      setState(n, 'idle');
+      el.querySelector('.msg').hidden = true;
+      el.querySelector('.msg').innerHTML = '';
+      el.querySelector('.plabel').hidden = true;
+      el.querySelector('.payload').hidden = true;
+      el.querySelector('.line').classList.remove('flowing');
+    }
+  }
+  function setStatus(text, kind){
+    statusEl.textContent = text;
+    if (kind) statusEl.setAttribute('data-kind', kind); else statusEl.removeAttribute('data-kind');
+  }
+  var wait = function(ms){ return new Promise(function(r){ setTimeout(r, ms); }); };
+  function d(){ return SPEEDS[speedSel.value]; }
+  function flow(n){
+    var l = nodeEl(n).querySelector('.line');
+    l.style.setProperty('--dur', (d() * 0.8) + 'ms');
+    l.classList.remove('flowing');
+    void l.offsetWidth;
+    l.classList.add('flowing');
+  }
+
+  /* ---------- 執行流程 ---------- */
+  var runId = 0, running = false;
+
+  function finish(text, kind){
+    running = false;
+    submitBtn.disabled = false;
+    submitBtn.textContent = '送出預約';
+    setStatus(text, kind);
+  }
+
+  function readForm(){
+    return {
+      customer_name: nameI.value.trim(),
+      phone: phoneI.value.trim(),
+      service_id: svcSel.value,
+      date: dateSel.value,
+      start: timeSel.value ? Number(timeSel.value) : null,
+      note: noteI.value.trim()
+    };
+  }
+
+  async function run(){
+    if (running) return;
+    running = true;
+    var my = ++runId;
+    submitBtn.disabled = true;
+    submitBtn.textContent = '處理中…';
+    resetNodes();
+    clearFieldErrors();
+    setStatus('處理中…');
+
+    var raw = readForm();
+    var race = raceCb.checked;
+    var svc = svcById(raw.service_id);
+
+    var go = async function(n, work){
+      setState(n, 'active');
+      await wait(d());
+      if (my !== runId) return null;
+      var r = work();
+      if (r.payload) setPayload(n, r.payload, r.label);
+      if (r.msg) setMsg(n, r.msg, r.kind, r.btn, r.btnFn);
+      setState(n, r.state);
+      if (r.state === 'done' && n < 6){
+        flow(n);
+        await wait(d() * 0.8);
+        if (my !== runId) return null;
+      }
+      return r;
+    };
+
+    /* 1 送出表單 */
+    var r = await go(1, function(){
+      return { state:'done', label:'送出的請求', payload:{
+        customer_name: raw.customer_name, phone: raw.phone, service_id: raw.service_id || null,
+        date: raw.date, start: raw.start == null ? null : mm(raw.start), note: raw.note
+      }};
+    });
+    if (!r) return;
+
+    /* 2 欄位驗證 */
+    var digits = raw.phone.replace(/\D/g, '');
+    r = await go(2, function(){
+      var checks = [
+        ['customer_name', raw.customer_name.length > 0, '姓名不可空白', '請填寫姓名'],
+        ['phone', /^09\d{8}$/.test(digits), '手機門號為 09 開頭共 10 碼', '門號格式不正確,應為 09 開頭共 10 碼'],
+        ['service_id', !!svc, '已選擇服務項目', '請選擇服務項目'],
+        ['start', raw.start != null && !!svc && raw.start + svc.min <= CLOSE, '服務結束時間不晚於 21:00', svc ? '請選擇時段' : '請先選擇服務項目,再選時段']
+      ];
+      var out = {}, bad = 0;
+      checks.forEach(function(c){
+        out[c[0]] = (c[1] ? '✓ ' : '✗ ') + c[2];
+        if (!c[1]){ bad++; setFieldError(c[0], c[3]); }
+      });
+      if (bad){
+        return { state:'error', label:'驗證結果', payload:out, kind:'err', msg:'有 ' + bad + ' 個欄位未通過驗證,資料不會送到下一步。請回到左邊修正後再送出。' };
+      }
+      out.normalized_phone = digits;
+      return { state:'done', label:'驗證結果', payload:out };
+    });
+    if (!r) return;
+    if (r.state === 'error'){ finish('流程在第 2 步停止:欄位未通過驗證。', 'err'); return; }
+
+    /* 3 檢查時段與人力 */
+    r = await go(3, function(){
+      var role = ROLES[svc.role];
+      if (race){
+        var p0 = peakAt(raw.date, svc.role, raw.start, svc.min);
+        for (var k = p0; k < role.cap; k++){
+          addBooking({ date:raw.date, start:raw.start, name:'他人(模擬)', service:svc.id, source:'模擬搶先' });
+        }
+        renderTable();
+        refreshSlots();
+      }
+      var peak = peakAt(raw.date, svc.role, raw.start, svc.min);
+      var ok = peak < role.cap;
+      var payload = {
+        service_id: svc.id, required_role: svc.role, role_label: role.name,
+        window: mm(raw.start) + '–' + mm(raw.start + svc.min), duration_min: svc.min,
+        peak_concurrent: peak, capacity: role.cap, available: ok
+      };
+      if (ok) return { state:'done', label:'排程結果', payload:payload };
+      var sug = suggest(raw.date, svc, raw.start);
+      payload.suggested_start = sug == null ? null : mm(sug);
+      return {
+        state:'error', label:'排程結果', payload:payload, kind:'err',
+        msg: dateLabel(raw.date) + ' ' + mm(raw.start) + ' 的' + role.name + '已滿(' + peak + '/' + role.cap + '),這筆預約不會寫入資料表。',
+        btn: sug == null ? null : '改選 ' + mm(sug) + ' 並重新送出',
+        btnFn: function(){ applySuggestion(sug); }
+      };
+    });
+    if (!r) return;
+    if (r.state === 'error'){ finish('流程在第 3 步停止:該時段已被預約滿。', 'err'); return; }
+
+    /* 4 寫入預約資料表 */
+    var booking;
+    r = await go(4, function(){
+      bookings.forEach(function(x){ x.fresh = false; });
+      booking = addBooking({ date:raw.date, start:raw.start, name:raw.customer_name, phone:fmtPhone(digits), service:svc.id, source:'本次送出', fresh:true });
+      renderTable();
+      refreshSlots();
+      return { state:'done', label:'寫入資料表的紀錄', payload:{
+        booking_id: booking.id, customer: booking.name, phone: booking.phone, service_id: svc.id,
+        role: svc.role, date: booking.date, start: mm(booking.start), end: mm(booking.start + booking.dur),
+        status: '已確認', note: raw.note, created_at: stamp()
+      }};
+    });
+    if (!r) return;
+
+    /* 5 發送通知 */
+    r = await go(5, function(){
+      var body = '【示範門市】' + booking.name + '您好,已為您預約 ' + dateLabel(booking.date) + ' ' + mm(booking.start) +
+        ' ' + svc.name + '(約 ' + svc.min + ' 分鐘)。請攜帶:' + svc.docs.join('、') + '。預約編號 ' + booking.id + '。';
+      return { state:'done', label:'送出的通知', payload:[
+        { channel:'SMS', to:booking.phone, body:body },
+        { channel:'店內看板', event:'新增預約', booking_id:booking.id, detail: mm(booking.start) + ' ' + svc.name + ' · ' + ROLES[svc.role].name }
+      ]};
+    });
+    if (!r) return;
+
+    /* 6 等待客人到店 */
+    r = await go(6, function(){
+      return {
+        state:'waiting', label:'目前的預約狀態',
+        payload:{ booking_id:booking.id, status:'已確認', waiting_for:'客人到店報到' },
+        kind:'wait', msg:'預約已建立,等待客人到店。', btn:'模擬客人到店報到',
+        btnFn: function(){ checkIn(my, booking); }
+      };
+    });
+    if (!r) return;
+    finish('預約成功,編號 ' + booking.id + '。等待客人到店報到。', 'ok');
+  }
+
+  function checkIn(my, b){
+    if (my !== runId || b.status === '已報到') return;
+    b.status = '已報到';
+    renderTable();
+    setState(6, 'done');
+    setMsg(6, '', '');
+    var n = new Date();
+    setPayload(6, { booking_id:b.id, status:'已報到', checked_in_at:pad(n.getHours()) + ':' + pad(n.getMinutes()) }, '櫃台更新後的資料');
+    setStatus('客人已報到,預約流程結束。', 'ok');
+  }
+
+  function applySuggestion(sug){
+    raceCb.checked = false;
+    refreshSlots();
+    timeSel.value = String(sug);
+    run();
+  }
+
+  function resetAll(){
+    runId++;
+    running = false;
+    seedBookings();
+    renderTable();
+    resetNodes();
+    clearFieldErrors();
+    submitBtn.disabled = false;
+    submitBtn.textContent = '送出預約';
+    raceCb.checked = false;
+    refreshSlots();
+    setStatus('尚未送出。按下「送出預約」開始。');
+  }
+
+  /* ---------- 初始化 ---------- */
+  buildSelects();
+  svcSel.value = 'new';
+  dateSel.selectedIndex = 1;
+  seedBookings();
+  showSvcInfo();
+  refreshSlots();
+  pickFirstSlot();
+  renderTable();
+
+  svcSel.addEventListener('change', function(){ showSvcInfo(); refreshSlots(); });
+  dateSel.addEventListener('change', refreshSlots);
+  [nameI, phoneI, svcSel, timeSel].forEach(function(el){
+    el.addEventListener('input', function(){
+      el.removeAttribute('aria-invalid');
+      var map = { 'f-name':'e-name', 'f-phone':'e-phone', 'f-service':'e-service', 'f-time':'e-time' };
+      var e = $(map[el.id]); if (e){ e.hidden = true; }
+    });
+  });
+  form.addEventListener('submit', function(e){ e.preventDefault(); run(); });
+  $('resetBtn').addEventListener('click', resetAll);
+})();
+</script>
+
+</body></html>
