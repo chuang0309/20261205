@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>身邊地震觀測站</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+:root{--ink:#14233b;--mist:#e8eef1;--paper:#fff;--line:#d3dee4;--sub:#566980;--pen:#c8372d;--sea:#17607d;--num:"Barlow Semi Condensed","Noto Sans TC",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--mist);color:var(--ink);font-family:"Noto Sans TC",system-ui,"Microsoft JhengHei",sans-serif;line-height:1.65}
+header{background:var(--ink);color:#fff;padding:28px 0 0}
+.wrap,main{max-width:1180px;margin:auto;padding-left:20px;padding-right:20px}
+h1{font-size:clamp(1.7rem,5vw,2.7rem);font-weight:900;letter-spacing:.04em;margin:0;line-height:1.25}
+header p{margin:6px 0 0;color:#b7c7d8;font-size:.88rem;max-width:60ch}
+#summary{margin-top:20px;font-weight:500;font-size:1.02rem}
+figure{margin:12px 0 0;background:#f7f4ea;background-image:linear-gradient(#17607d1c 1px,transparent 1px),linear-gradient(90deg,#17607d1c 1px,transparent 1px);background-size:20px 20px;border-radius:14px 14px 0 0;padding:6px 14px 8px;color:var(--ink)}
+#trace{display:block;width:100%;height:104px}
+figcaption{display:flex;justify-content:space-between;gap:12px;font:500 .82rem var(--num);color:var(--sub)}
+main{padding-top:18px;padding-bottom:40px}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
+#loc{font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:12px}
+.row label{display:grid;gap:2px;font-size:.8rem;color:var(--sub);flex:1 1 130px}
+button,select,input{font:inherit;font-size:.95rem;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--ink);padding:8px 12px;min-height:42px}
+button{cursor:pointer;font-weight:700;background:var(--ink);border-color:var(--ink);color:#fff}
+button.quiet{background:transparent;color:var(--sea);border-color:var(--line)}
+button:hover{filter:brightness(1.15)}
+:focus-visible{outline:3px solid #e2a21b;outline-offset:2px}
+.sub{color:var(--sub);font-size:.85rem}
+#status{margin-top:10px}
+#keyBox{border:2px solid var(--pen)}
+#key{flex:1;min-width:200px}
+.cols{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+#map{height:320px;border-radius:14px;border:1px solid var(--line);z-index:0}
+#list{background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#list:empty{display:none}
+.q{display:grid;grid-template-columns:72px minmax(0,1fr);gap:16px;padding:18px;border-top:1px solid var(--line);cursor:pointer}
+.q:first-child{border-top:0}
+.q:hover{background:#f4f8fa}
+.q strong{display:block;line-height:1.5;margin:2px 0 6px}
+.mag{align-self:start;text-align:center;font:700 2.5rem/1 var(--num);padding-bottom:9px;border-bottom:6px solid}
+.mag::before{content:"規模";display:block;font:500 .72rem/1.8 "Noto Sans TC",sans-serif;color:var(--sub)}
+.near{background:#eef6f9;box-shadow:inset 4px 0 var(--sea)}
+.dist{font-weight:700;color:var(--sea)}
+a{color:var(--sea);font-size:.88rem;font-weight:500}
+@media(min-width:900px){
+ .cols.mapped{grid-template-columns:1fr 1fr;align-items:start}
+ .mapped #map{height:460px}
+}
+.live{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+#monitor[aria-pressed=true]{background:var(--pen);border-color:var(--pen)}
+#alert{background:#fdecea;border:2px solid var(--pen);border-radius:10px;padding:12px;margin-bottom:12px;font-weight:700;white-space:pre-line}
+#alert button{margin-top:8px}
+dialog{width:min(720px,calc(100% - 24px));max-height:90vh;padding:0;border:0;border-radius:14px;color:var(--ink)}
+dialog::backdrop{background:#14233bb3}
+.bar{position:sticky;top:0;display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;background:var(--paper);border-bottom:1px solid var(--line)}
+#reportBody{padding:4px 18px 20px}
+#weekPanel{margin:16px 0 0}
+.left #map[hidden]+#weekPanel{margin-top:0}
+#weekTitle{font-size:1.2rem;margin:0 0 10px}
+#weekBody h3{font-size:1rem;margin:16px 0 8px}
+#weekBody dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}
+#weekBody dt{color:var(--sub)}
+#weekBody dd{margin:0}
+.weeklist{max-height:360px;overflow:auto;padding:4px;margin-bottom:10px}
+#reportBody h2{font-size:1.2rem;line-height:1.5}
+#reportBody h3{font-size:1rem;margin:20px 0 8px}
+#reportBody dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}
+#reportBody dt{color:var(--sub)}
+#reportBody dd{margin:0}
+#reportBody img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+details{border-top:1px solid var(--line);padding:8px 0}
+summary{cursor:pointer;font-weight:700}
+details ul{margin:6px 0;padding-left:20px}
+.open{display:block;margin:10px 0 4px}
+.item{display:block;width:100%;text-align:left;white-space:pre-line;margin-bottom:8px;font-weight:500}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>身邊地震觀測站</h1>
+    <p>資料來源：中央氣象署顯著有感地震（E-A0015-001）與小區域有感地震（E-A0016-001）。本站不是地震預警系統。</p>
+    <div id="summary">讀取資料中…</div>
+    <figure>
+      <svg id="trace" viewBox="0 0 1000 104" preserveAspectRatio="none" role="img" aria-label="地震時間軌跡，起伏越大代表規模越大"><path id="tracePath" d="M0 52H1000" fill="none" stroke="#c8372d" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>
+      <figcaption><span id="from"></span><span>起伏越大，規模越大（示意）</span><span id="to"></span></figcaption>
+    </figure>
+  </div>
+</header>
+<main>
+
+  <section class="panel" id="keyBox" hidden>
+    <div>請輸入氣象署授權碼（只存在這台裝置的瀏覽器）</div>
+    <div class="row"><input id="key" type="password" placeholder="CWA-XXXXXXXX-..." autocomplete="off"><button id="saveKey">儲存</button></div>
+  </section>
+
+  <section class="panel">
+    <div class="live"><button id="monitor" aria-pressed="false">開始即時監測</button><span id="liveText" class="sub" role="status">開啟後，周遭有新地震報告時會響鈴提醒。請保持此頁面開啟。</span></div>
+    <div id="alert" role="alert" hidden><div id="alertText"></div><button id="dismiss">知道了</button></div>
+    <div id="loc" aria-live="polite">定位中…</div>
+    <div class="row">
+      <button id="relocate">重新定位</button>
+      <label>期間 <select id="period"><option value="1">過去 24 小時</option><option value="7" selected>過去 7 天</option><option value="0">全部紀錄</option></select></label>
+      <label>範圍 <select id="radius"><option value="30">30 公里</option><option value="50">50 公里</option><option value="100" selected>100 公里</option><option value="200">200 公里</option><option value="0">全部</option></select></label>
+      <label>類型 <select id="kind"><option value="">全部類型</option><option>顯著有感</option><option>小區域</option></select></label>
+      <label>規模 <select id="minMag"><option value="0">不限</option><option value="3">3 以上</option><option value="4">4 以上</option><option value="5">5 以上</option></select></label>
+      <label>排序 <select id="sort"><option value="time">最新優先</option><option value="dist">距離最近</option></select></label>
+      <button id="reload" class="quiet">立即更新</button>
+      <button id="changeKey" class="quiet">更換授權碼</button>
+    </div>
+    <div class="sub" id="status" aria-live="polite"></div>
+  </section>
+
+  <div class="cols">
+    <div class="left">
+      <div id="map"></div>
+      <section class="panel" id="weekPanel" aria-labelledby="weekTitle">
+        <h2 id="weekTitle">過去 7 天地震週報</h2>
+        <div id="weekBody">讀取資料後顯示週報。</div>
+        <button id="weekCopy" class="quiet" hidden>複製週報文字</button> <span id="weekCopied" class="sub" role="status"></span>
+      </section>
+    </div>
+    <div><div id="list"></div></div>
+  </div>
+</main>
+<dialog id="report" aria-label="地震報告">
+  <div class="bar"><span id="copied" class="sub" role="status"></span><button id="copy" class="quiet">複製報告文字</button><button id="close">關閉</button></div>
+  <div id="reportBody"></div>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// 若有部署 worker.js 代理，填入它的網址，訪客就不需要授權碼
+const PROXY_URL = "";
+const API = "https://opendata.cwa.gov.tw/api/v1/rest/datastore/";
+const SETS = [{id:"E-A0015-001",name:"顯著有感"},{id:"E-A0016-001",name:"小區域"}];
+const NORMAL_MS = 60000, LIVE_MS = 30000;
+let monitoring = false, nextAt = 0, audio = null, wake = null;
+const $ = id => document.getElementById(id);
+const store = {
+  get(){ try{return localStorage.getItem("cwaKey")||this.mem||""}catch{return this.mem||""} },
+  set(v){ this.mem=v; try{localStorage.setItem("cwaKey",v)}catch{} }
+};
+const cache = {};
+let seen = null, fresh = new Set();
+let me = null, quakes = [], loading = false, lastFetch = 0;
+let map, layer, meLayer;
+
+if (window.L) {
+  map = L.map("map").setView([23.7,121], 7);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"&copy; OpenStreetMap"}).addTo(map);
+  layer = L.layerGroup().addTo(map); meLayer = L.layerGroup().addTo(map);
+  document.querySelector(".cols").classList.add("mapped");
+} else $("map").hidden = true;
+
+function km(a,b,c,d){
+  const r=Math.PI/180, h=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;
+  return 12742*Math.asin(Math.min(1,Math.sqrt(h)));
+}
+function el(tag,text,cls){ const e=document.createElement(tag); if(text!=null)e.textContent=text; if(cls)e.className=cls; return e; }
+const color = m => m>=6?"#ff5d5d":m>=5?"#ff9f43":m>=4?"#ffd84d":"#7ee0a1";
+const fmt = s => new Date(s).toLocaleString("zh-TW",{timeZone:"Asia/Taipei",hour12:false});
+
+function locate(){
+  if(!navigator.geolocation){ $("loc").textContent="此瀏覽器不支援定位，目前顯示全部地震。"; return; }
+  me=null; meLayer && meLayer.clearLayers(); render();
+  $("loc").textContent="定位中…";
+  navigator.geolocation.getCurrentPosition(p=>{
+    const c=p.coords; me={lat:c.latitude,lng:c.longitude,acc:c.accuracy};
+    $("loc").textContent=`你的位置：${me.lat.toFixed(4)}, ${me.lng.toFixed(4)}（誤差約 ${Math.round(me.acc)} 公尺）`;
+    if(map){
+      L.circle([me.lat,me.lng],{radius:me.acc}).addTo(meLayer);
+      L.circleMarker([me.lat,me.lng],{radius:7,color:"#fff",fillColor:"#1677ff",fillOpacity:1}).bindTooltip("你的位置").addTo(meLayer);
+      map.setView([me.lat,me.lng],8);
+    }
+    render();
+  },err=>{
+    $("loc").textContent=(err.code===1?"定位權限被拒絕，請在瀏覽器設定中允許。":"定位失敗，請按「重新定位」再試。")+"目前顯示全部地震。";
+    render();
+  },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+}
+
+async function load(){
+  if(loading) return;
+  nextAt=Date.now()+(monitoring?LIVE_MS:NORMAL_MS);
+  const key=store.get();
+  if(!PROXY_URL && !key){ $("keyBox").hidden=false; $("summary").textContent="輸入授權碼後即可讀取資料。"; return; }
+  loading=true; $("status").textContent="更新中…";
+  const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),20000);
+  try{
+    const results=await Promise.allSettled(SETS.map(async set=>{
+      const url=PROXY_URL ? `${PROXY_URL}?set=${set.id}` : `${API}${set.id}?Authorization=${encodeURIComponent(key)}&format=JSON`;
+      const res=await fetch(url,{cache:"no-store",signal:ctl.signal});
+      if(res.status===401||res.status===403){ $("keyBox").hidden=false; throw new Error("授權碼無效"); }
+      if(!res.ok) throw new Error("HTTP "+res.status);
+      const list=(await res.json())?.records?.Earthquake;
+      if(!Array.isArray(list)) throw new Error("資料格式不符");
+      return list.map(q=>({...q,kind:set.name}));
+    }));
+    const failed=[];
+    results.forEach((r,n)=>{
+      const name=SETS[n].name;
+      if(r.status==="fulfilled") cache[name]=r.value;
+      else failed.push(`${name}地震（${r.reason.message}）`);
+    });
+    if(failed.length===SETS.length) throw new Error(failed.join("、"));
+    quakes=Object.values(cache).flat().sort((a,b)=>new Date(b.EarthquakeInfo.OriginTime)-new Date(a.EarthquakeInfo.OriginTime));
+    // 記下本次開啟後才出現的地震（小區域地震編號相同，改用發生時間與座標辨識）
+    if(!failed.length){
+      const ids=quakes.map(uid);
+      if(seen){
+        const added=quakes.filter(q=>!seen.has(uid(q)));
+        added.forEach(q=>fresh.add(uid(q)));
+        if(monitoring) notify(added);
+      }
+      seen=new Set([...(seen||[]),...ids]);
+    }
+    lastFetch=Date.now();
+    $("status").textContent=`最後更新：${fmt(lastFetch)}（每 ${(monitoring?LIVE_MS:NORMAL_MS)/1000} 秒自動更新）`+(failed.length?`。部分資料更新失敗：${failed.join("、")}`:"");
+    render();
+  }catch(e){
+    $("status").textContent=`更新失敗：${e.message}。${lastFetch?"畫面為 "+fmt(lastFetch)+" 的資料。":""}`;
+    if(!lastFetch) $("summary").textContent="目前無法取得地震資料。";
+  }finally{ clearTimeout(timer); loading=false; }
+}
+
+const uid = q => [q.kind,q.EarthquakeInfo.OriginTime,q.EarthquakeInfo.Epicenter.EpicenterLatitude,q.EarthquakeInfo.Epicenter.EpicenterLongitude].join("|");
+function ago(t){
+  const min=Math.max(0,Math.floor((Date.now()-new Date(t))/60000));
+  return min<60?`${min} 分鐘前`:min<1440?`${Math.floor(min/60)} 小時前`:`${Math.floor(min/1440)} 天前`;
+}
+
+// 依發生時間排列，每筆地震畫成一段衰減震波
+function drawTrace(items){
+  const ev=items.map(x=>({t:+new Date(x.q.EarthquakeInfo.OriginTime),m:x.q.EarthquakeInfo.EarthquakeMagnitude.MagnitudeValue}));
+  const end=Date.now(), start=ev.length?Math.min(...ev.map(e=>e.t))-864e5:end-30*864e5;
+  let d="M0 52";
+  for(let x=0;x<=1000;x+=2){
+    let y=Math.sin(x*1.7)*.8;
+    for(const e of ev){
+      const k=x-(e.t-start)/(end-start)*975;
+      if(k>=0&&k<70) y+=Math.min(46,Math.pow(2,e.m-1.5)*5)*Math.exp(-k/15)*Math.sin(k*1.15+.8);
+    }
+    d+=`L${x} ${(52-Math.max(-48,Math.min(48,y))).toFixed(1)}`;
+  }
+  $("tracePath").setAttribute("d",d);
+  const day=t=>new Date(t).toLocaleDateString("zh-TW",{timeZone:"Asia/Taipei",month:"numeric",day:"numeric"});
+  $("from").textContent=day(start); $("to").textContent="現在";
+}
+
+// 只提醒 24 小時內、且在所選範圍內的新報告（尚未定位時提醒全部）
+function notify(list){
+  const radius=Number($("radius").value);
+  const hits=list.filter(q=>{
+    if(Date.now()-new Date(q.EarthquakeInfo.OriginTime)>864e5) return false;
+    if(!me||!radius) return true;
+    const ep=q.EarthquakeInfo.Epicenter, st=nearestStation(q);
+    return km(me.lat,me.lng,ep.EpicenterLatitude,ep.EpicenterLongitude)<=radius || (!!st&&st.d<=20);
+  });
+  if(!hits.length) return;
+  const text=hits.map(q=>q.ReportContent).join("\n");
+  $("alertText").textContent="新地震報告\n"+text; $("alert").hidden=false;
+  document.title="🔴 新地震｜身邊地震觀測站";
+  beep(); try{ navigator.vibrate?.([300,150,300]); }catch{}
+  try{ if(window.Notification&&Notification.permission==="granted") new Notification("新地震報告",{body:text}); }catch{}
+}
+function beep(){
+  if(!audio) return;
+  for(let n=0;n<3;n++){
+    const o=audio.createOscillator(), g=audio.createGain(), t=audio.currentTime+n*.35;
+    o.frequency.value=880; g.gain.value=.25; o.connect(g).connect(audio.destination); o.start(t); o.stop(t+.2);
+  }
+}
+async function keepAwake(){ try{ if(monitoring&&!document.hidden) wake=await navigator.wakeLock?.request("screen"); }catch{} }
+function toggleMonitor(){
+  monitoring=!monitoring;
+  $("monitor").setAttribute("aria-pressed",monitoring);
+  $("monitor").textContent=monitoring?"停止即時監測":"開始即時監測";
+  if(monitoring){
+    try{ audio=audio||new (window.AudioContext||window.webkitAudioContext)(); audio.resume(); beep(); }catch{}
+    try{ window.Notification?.requestPermission()?.catch(()=>{}); }catch{}
+    keepAwake(); locate(); load();
+  }else{
+    wake?.release().catch(()=>{}); wake=null;
+    $("liveText").textContent="即時監測已停止。";
+  }
+  nextAt=Date.now()+(monitoring?LIVE_MS:NORMAL_MS);
+}
+function tick(){
+  const left=Math.max(0,Math.ceil((nextAt-Date.now())/1000));
+  if(monitoring) $("liveText").textContent=!lastFetch?"監測中，尚未取得資料。":Date.now()-lastFetch>120000?"超過 2 分鐘沒有成功更新，請檢查網路。":`監測中，${left} 秒後再次檢查。`;
+  if(Date.now()>=nextAt && (monitoring||!document.hidden)) load();
+}
+
+let reportText="", weekText="";
+const level = v => parseFloat(v)+(String(v).includes("強")?.5:0)||0;
+function showReport(q){
+  const i=q.EarthquakeInfo, ep=i.Epicenter, box=$("reportBody");
+  const rows=[
+    ["類型",q.kind+"地震"],["發生時間",fmt(i.OriginTime)],["震央位置",ep.Location],
+    ["經緯度",`北緯 ${ep.EpicenterLatitude}、東經 ${ep.EpicenterLongitude}`],
+    ["規模",i.EarthquakeMagnitude.MagnitudeValue.toFixed(1)],["深度",`${i.FocalDepth} 公里`]];
+  if(me) rows.push(["震央距離你",`${km(me.lat,me.lng,ep.EpicenterLatitude,ep.EpicenterLongitude).toFixed(1)} 公里`]);
+  const dl=el("dl"); rows.forEach(([k,v])=>dl.append(el("dt",k),el("dd",v)));
+  box.replaceChildren(el("h2",q.ReportContent),dl);
+
+  const areas=(q.Intensity?.ShakingArea||[]).filter(a=>a.EqStation?.length).sort((a,b)=>level(b.AreaIntensity)-level(a.AreaIntensity));
+  box.append(el("h3","各地震度（點縣市可看測站）"));
+  if(!areas.length) box.append(el("div","這筆報告沒有列出測站震度。","sub"));
+  for(const a of areas){
+    const d=el("details"), ul=el("ul");
+    d.append(el("summary",`${a.CountyName}　最大震度 ${a.AreaIntensity}`));
+    [...a.EqStation].sort((x,y)=>level(y.SeismicIntensity)-level(x.SeismicIntensity))
+      .forEach(s=>ul.append(el("li",`${s.StationName}　震度 ${s.SeismicIntensity}`)));
+    d.append(ul); box.append(d);
+  }
+  for(const [title,src] of [["地震報告圖",q.ReportImageURI],["等震度圖",q.ShakemapImageURI]]){
+    if(!/^https:\/\//.test(src||"")) continue;
+    const img=el("img"); img.alt=title; img.onerror=()=>img.replaceWith(el("div",title+"載入失敗，請到氣象署完整報告查看。","sub")); img.src=src;
+    box.append(el("h3",title),img);
+  }
+  const web=/^https:\/\//.test(q.Web||"")?q.Web:"";
+  if(web){ const l=el("a","開啟氣象署完整報告"); l.href=web; l.target="_blank"; l.rel="noopener"; const p=el("p"); p.append(l); box.append(p); }
+  box.append(el("div","資料來源：中央氣象署","sub"));
+
+  reportText=[q.ReportContent,...rows.filter(r=>r[0]!=="震央距離你").map(r=>r.join("：")),
+    areas.length?"各地最大震度："+areas.map(a=>a.CountyName+a.AreaIntensity).join("、"):"",
+    web,"資料來源：中央氣象署"].filter(Boolean).join("\n");
+  $("copied").textContent=""; if(!$("report").open) $("report").showModal(); $("report").scrollTop=0;
+}
+$("close").onclick=()=>$("report").close();
+$("copy").onclick=async()=>{
+  try{ await navigator.clipboard.writeText(reportText); $("copied").textContent="已複製"; }
+  catch{ $("copied").textContent="無法複製，請手動選取文字"; }
+};
+
+const within=(q,days)=>Date.now()-new Date(q.EarthquakeInfo.OriginTime)<=days*864e5;
+const maxArea=q=>(q.Intensity?.ShakingArea||[]).filter(a=>a.EqStation?.length).sort((a,b)=>level(b.AreaIntensity)-level(a.AreaIntensity))[0];
+// 週報固定統計全部地區的過去 7 天（168 小時），不受列表篩選影響
+function renderWeekly(){
+  const box=$("weekBody"), scroll=box.querySelector(".weeklist")?.scrollTop||0;
+  const list=quakes.filter(q=>within(q,7)), mag=q=>q.EarthquakeInfo.EarthquakeMagnitude.MagnitudeValue;
+  const top=[...list].sort((a,b)=>mag(b)-mag(a))[0];
+  const rows=[["統計期間",`${fmt(Date.now()-7*864e5)} 至 ${fmt(Date.now())}`],["地震總數",`${list.length} 筆`]];
+  SETS.forEach(s=>rows.push([s.name+"地震",cache[s.name]?`${list.filter(q=>q.kind===s.name).length} 筆`:"資料未取得"]));
+  if(top) rows.push(["最大規模",`${mag(top).toFixed(1)}（${fmt(top.EarthquakeInfo.OriginTime)}）`]);
+  if(me) rows.push(["震央在你 100 公里內",`${list.filter(q=>{const e=q.EarthquakeInfo.Epicenter;return km(me.lat,me.lng,e.EpicenterLatitude,e.EpicenterLongitude)<=100}).length} 筆`]);
+  const dl=el("dl"); rows.forEach(([k,v])=>dl.append(el("dt",k),el("dd",v)));
+  box.replaceChildren(dl);
+  if($("status").textContent.includes("失敗")) box.append(el("p","部分資料更新失敗，週報可能不完整。","sub"));
+  box.append(el("h3","地震列表（點一筆看詳細報告）"));
+  if(!list.length) box.append(el("div","取得的資料中，過去 7 天沒有地震報告。","sub"));
+  const items=el("div",null,"weeklist");
+  for(const q of list){
+    const a=maxArea(q), b=el("button",`${fmt(q.EarthquakeInfo.OriginTime)}　規模 ${mag(q).toFixed(1)}${a?`　最大震度 ${a.CountyName}${a.AreaIntensity}`:""}\n${q.EarthquakeInfo.Epicenter.Location}`,"quiet item");
+    b.onclick=()=>showReport(q); items.append(b);
+  }
+  if(list.length){ box.append(items); items.scrollTop=scroll; }
+  box.append(el("p","資料來源：中央氣象署","sub"));
+  weekText=["過去 7 天地震週報",...rows.filter(r=>!r[0].includes("你")).map(r=>r.join("：")),...list.map(q=>q.ReportContent),"資料來源：中央氣象署"].join("\n");
+  $("weekCopy").hidden=false;
+}
+$("weekCopy").onclick=async()=>{
+  try{ await navigator.clipboard.writeText(weekText); $("weekCopied").textContent="已複製"; }
+  catch{ $("weekCopied").textContent="無法複製，請手動選取文字"; }
+};
+
+function nearestStation(q){
+  let best=null;
+  for(const area of q.Intensity?.ShakingArea||[])
+    for(const s of area.EqStation||[]){
+      const d=km(me.lat,me.lng,s.StationLatitude,s.StationLongitude);
+      if(!best||d<best.d) best={d,name:area.CountyName+s.StationName,level:s.SeismicIntensity};
+    }
+  return best;
+}
+
+function render(){
+  if(!lastFetch) return;
+  const radius=Number($("radius").value);
+  const all=quakes.map(q=>{
+    const ep=q.EarthquakeInfo.Epicenter;
+    const dist=me?km(me.lat,me.lng,ep.EpicenterLatitude,ep.EpicenterLongitude):null;
+    const st=me?nearestStation(q):null;
+    return {q,ep,dist,st,felt:!!st&&st.d<=20};
+  });
+  // 震央在範圍內，或 20 公里內的測站有測到震度
+  const days=Number($("period").value);
+  const kind=$("kind").value, minMag=Number($("minMag").value);
+  const shown=all.filter(x=>(!days||within(x.q,days)) && (!me||!radius||x.dist<=radius||x.felt)
+    && (!kind||x.q.kind===kind) && x.q.EarthquakeInfo.EarthquakeMagnitude.MagnitudeValue>=minMag);
+  const latest=shown[0];
+  if(me&&$("sort").value==="dist") shown.sort((a,b)=>a.dist-b.dist);
+  const s=$("summary");
+  if(!shown.length) s.textContent=`本次取得的 ${all.length} 筆報告中，沒有符合目前篩選條件的紀錄。`;
+  else{
+    const max=Math.max(...shown.map(x=>x.q.EarthquakeInfo.EarthquakeMagnitude.MagnitudeValue));
+    const day=shown.filter(x=>Date.now()-new Date(x.q.EarthquakeInfo.OriginTime)<864e5).length;
+    s.textContent=`${me?(radius?"你周遭":"全部"):"尚未取得位置，全部"}共 ${shown.length} 筆｜近 24 小時 ${day} 筆｜最大規模 ${max.toFixed(1)}｜最近一次 ${ago(latest.q.EarthquakeInfo.OriginTime)}`;
+  }
+
+  drawTrace(shown);
+  renderWeekly();
+  layer && layer.clearLayers();
+  const box=$("list"); box.replaceChildren();
+  for(const item of shown){
+    const {q,ep,dist,st,felt}=item;
+    const i=q.EarthquakeInfo, m=i.EarthquakeMagnitude.MagnitudeValue;
+    const card=el("article",null,"q"+(felt?" near":""));
+    const badge=el("div",m.toFixed(1),"mag"); badge.style.borderColor=color(m);
+    const body=el("div");
+    body.append(el("div",(fresh.has(uid(q))?"🆕 新地震｜":"")+q.kind+"地震｜"+ago(i.OriginTime),"sub"), el("strong",q.ReportContent), el("div",`${fmt(i.OriginTime)}｜深度 ${i.FocalDepth} 公里`), el("div",ep.Location,"sub"));
+    if(me) body.append(el("div",`震央距離你 ${dist.toFixed(1)} 公里`,"dist"));
+    if(me) body.append(el("div",felt?`附近測站 ${st.name}（${st.d.toFixed(1)} 公里）震度 ${st.level}`:"你 20 公里內沒有列出震度的測站","sub"));
+    if(/^https:\/\//.test(q.Web||"")){ const a=el("a","氣象署完整報告"); a.href=q.Web; a.target="_blank"; a.rel="noopener"; a.onclick=e=>e.stopPropagation(); body.append(a); }
+    if(/^https:\/\//.test(q.ReportImageURI||"")){
+      const a=el("a","地震報告圖"); a.href=q.ReportImageURI; a.target="_blank"; a.rel="noopener"; a.style.marginLeft="12px"; a.onclick=e=>e.stopPropagation(); body.append(a);
+    }
+    const open=el("button","查看地震報告","quiet open"); open.onclick=e=>{ e.stopPropagation(); showReport(q); };
+    body.append(open);
+    card.append(badge,body); box.append(card);
+    if(map){
+      const mk=L.circleMarker([ep.EpicenterLatitude,ep.EpicenterLongitude],{radius:Math.max(5,m*2),color:color(m),fillOpacity:.6})
+        .bindPopup(el("div",q.ReportContent)).addTo(layer);
+      card.onclick=()=>{ map.setView([ep.EpicenterLatitude,ep.EpicenterLongitude],9); mk.openPopup(); $("map").scrollIntoView({behavior:"smooth"}); };
+    }
+  }
+}
+
+$("saveKey").onclick=()=>{ const v=$("key").value.trim(); if(!v)return; store.set(v); $("key").value=""; $("keyBox").hidden=true; load(); };
+$("changeKey").onclick=()=>{ $("keyBox").hidden=false; $("key").focus(); };
+$("changeKey").hidden=!!PROXY_URL;
+$("relocate").onclick=locate;
+$("reload").onclick=load;
+["period","radius","kind","minMag","sort"].forEach(id=>$(id).onchange=render);
+// 回到分頁時重新定位並更新
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ locate(); load(); } });
+window.addEventListener("pageshow",e=>{ if(e.persisted){ locate(); load(); } });
+$("monitor").onclick=toggleMonitor;
+$("dismiss").onclick=()=>{ $("alert").hidden=true; document.title="身邊地震觀測站"; };
+document.addEventListener("visibilitychange",keepAwake);
+setInterval(tick,1000);
+locate(); load();
+</script>
+</body>
+</html>
